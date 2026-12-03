@@ -46,8 +46,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
-import static org.wso2.carbon.identity.organization.management.ext.Constants.SHARED_ROLE_CREATION;
-import static org.wso2.carbon.identity.organization.management.ext.Constants.SHARED_ROLE_DELETION;
+import static org.wso2.carbon.identity.organization.management.ext.Constants.DELETING_SHARED_ROLE_IDS;
+import static org.wso2.carbon.identity.organization.management.ext.Constants.IS_SHARED_ROLE_CREATION;
 import static org.wso2.identity.webhook.common.event.handler.internal.constant.Constants.EVENT_PROFILE_VERSION;
 import static org.wso2.identity.webhook.common.event.handler.internal.constant.Constants.ROLE_MANAGEMENT_EVENT_HOOK_NAME;
 
@@ -166,7 +166,7 @@ public class RoleManagementEventHookHandler extends AbstractEventHandler {
     private boolean isSharedRoleCreation(String eventName) {
 
         return IdentityEventConstants.Event.POST_ADD_ROLE_V2_EVENT.equals(eventName) &&
-                Boolean.TRUE.equals(IdentityUtil.threadLocalProperties.get().get(SHARED_ROLE_CREATION));
+                Boolean.TRUE.equals(IdentityUtil.threadLocalProperties.get().get(IS_SHARED_ROLE_CREATION));
     }
 
     /**
@@ -178,7 +178,7 @@ public class RoleManagementEventHookHandler extends AbstractEventHandler {
         if (!IdentityEventConstants.Event.POST_DELETE_ROLE_V2_EVENT.equals(event.getEventName())) {
             return false;
         }
-        Object sharedRoleIds = IdentityUtil.threadLocalProperties.get().get(SHARED_ROLE_DELETION);
+        Object sharedRoleIds = IdentityUtil.threadLocalProperties.get().get(DELETING_SHARED_ROLE_IDS);
         Object roleId = event.getEventProperties() != null ?
                 event.getEventProperties().get(IdentityEventConstants.EventProperty.ROLE_ID) : null;
         return roleId != null && sharedRoleIds instanceof Collection &&
