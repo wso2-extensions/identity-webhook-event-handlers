@@ -22,6 +22,7 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.wso2.carbon.identity.base.IdentityRuntimeException;
 import org.wso2.carbon.identity.core.bean.context.MessageContext;
+import org.wso2.carbon.identity.core.util.IdentityUtil;
 import org.wso2.carbon.identity.event.IdentityEventConstants;
 import org.wso2.carbon.identity.event.IdentityEventException;
 import org.wso2.carbon.identity.event.bean.IdentityEventMessageContext;
@@ -41,9 +42,12 @@ import org.wso2.identity.webhook.common.event.handler.internal.component.EventHo
 import org.wso2.identity.webhook.common.event.handler.internal.util.EventHookHandlerUtils;
 import org.wso2.identity.webhook.common.event.handler.internal.util.PayloadBuilderFactory;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
+import static org.wso2.carbon.identity.organization.management.ext.Constants.SHARED_ROLE_CREATION;
+import static org.wso2.carbon.identity.organization.management.ext.Constants.SHARED_ROLE_DELETION;
 import static org.wso2.identity.webhook.common.event.handler.internal.constant.Constants.EVENT_PROFILE_VERSION;
 import static org.wso2.identity.webhook.common.event.handler.internal.constant.Constants.ROLE_MANAGEMENT_EVENT_HOOK_NAME;
 
@@ -74,7 +78,8 @@ public class RoleManagementEventHookHandler extends AbstractEventHandler {
                 LOG.debug("Event name is null in IdentityEventMessageContext. Cannot handle the event.");
                 return false;
             }
-            boolean canHandle = isSupportedEvent(eventName);
+            boolean canHandle = isSupportedEvent(eventName) && !isSharedRoleCreation(eventName) &&
+                    !isSharedRoleDeletion(identityContext.getEvent());
             if (LOG.isDebugEnabled()) {
                 LOG.debug(eventName + (canHandle ? " event can be handled." : " event cannot be handled."));
             }
@@ -152,6 +157,32 @@ public class RoleManagementEventHookHandler extends AbstractEventHandler {
                 IdentityEventConstants.Event.POST_UPDATE_GROUP_LIST_OF_ROLE_V2_EVENT.equals(eventName) ||
                 IdentityEventConstants.Event.POST_UPDATE_IDP_GROUP_LIST_OF_ROLE_V2_EVENT.equals(eventName) ||
                 IdentityEventConstants.Event.POST_UPDATE_PERMISSIONS_FOR_ROLE_V2_EVENT.equals(eventName);
+    }
+
+    /**
+     * Roles created in an organization as shared copies of its parent organization's roles (for example, when an
+     * application is shared) are not authored by the organization, so they are not reported as role creations.
+     */
+    private boolean isSharedRoleCreation(String eventName) {
+
+        return IdentityEventConstants.Event.POST_ADD_ROLE_V2_EVENT.equals(eventName) &&
+                Boolean.TRUE.equals(IdentityUtil.threadLocalProperties.get().get(SHARED_ROLE_CREATION));
+    }
+
+    /**
+     * Shared roles deleted from an organization because their roles, or the application they belong to, are no longer
+     * shared with it are not deleted by the organization, so they are not reported as role deletions.
+     */
+    private boolean isSharedRoleDeletion(Event event) {
+
+        if (!IdentityEventConstants.Event.POST_DELETE_ROLE_V2_EVENT.equals(event.getEventName())) {
+            return false;
+        }
+        Object sharedRoleIds = IdentityUtil.threadLocalProperties.get().get(SHARED_ROLE_DELETION);
+        Object roleId = event.getEventProperties() != null ?
+                event.getEventProperties().get(IdentityEventConstants.EventProperty.ROLE_ID) : null;
+        return roleId != null && sharedRoleIds instanceof Collection &&
+                ((Collection<?>) sharedRoleIds).contains(roleId);
     }
 
     private void publishRoleManagementEvent(String tenantDomain, Channel roleChannel, String eventUri,
