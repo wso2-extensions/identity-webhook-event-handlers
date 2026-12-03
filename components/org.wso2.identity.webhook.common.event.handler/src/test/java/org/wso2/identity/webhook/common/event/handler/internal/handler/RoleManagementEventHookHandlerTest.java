@@ -29,6 +29,7 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.wso2.carbon.base.CarbonBaseConstants;
 import org.wso2.carbon.identity.core.context.IdentityContext;
+import org.wso2.carbon.identity.core.util.IdentityUtil;
 import org.wso2.carbon.identity.event.IdentityEventConstants;
 import org.wso2.carbon.identity.event.IdentityEventException;
 import org.wso2.carbon.identity.event.bean.IdentityEventMessageContext;
@@ -53,8 +54,11 @@ import org.wso2.identity.webhook.common.event.handler.internal.util.PayloadBuild
 import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.wso2.carbon.identity.organization.management.ext.Constants.DELETING_SHARED_ROLE_IDS;
+import static org.wso2.carbon.identity.organization.management.ext.Constants.IS_SHARED_ROLE_CREATION;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -258,6 +262,57 @@ public class RoleManagementEventHookHandlerTest {
                             "(async worker thread with no context propagation).");
             identityContextMock.verifyNoInteractions();
         }
+    }
+
+    @Test
+    public void testCannotHandleRoleCreatedEventForSharedRole() {
+
+        IdentityEventMessageContext messageContext =
+                new IdentityEventMessageContext(new Event(IdentityEventConstants.Event.POST_ADD_ROLE_V2_EVENT));
+        IdentityUtil.threadLocalProperties.get().put(IS_SHARED_ROLE_CREATION, true);
+        try {
+            assertFalse(roleManagementEventHookHandler.canHandle(messageContext),
+                    "Role creation should not be handled while a shared role is created.");
+        } finally {
+            IdentityUtil.threadLocalProperties.get().remove(IS_SHARED_ROLE_CREATION);
+        }
+        assertTrue(roleManagementEventHookHandler.canHandle(messageContext),
+                "Role creation should be handled once the shared role creation completes.");
+    }
+
+    @Test
+    public void testCanHandleOtherRoleEventsDuringSharedRoleCreation() {
+
+        IdentityEventMessageContext messageContext = new IdentityEventMessageContext(
+                new Event(IdentityEventConstants.Event.POST_UPDATE_USER_LIST_OF_ROLE_V2_EVENT));
+        IdentityUtil.threadLocalProperties.get().put(IS_SHARED_ROLE_CREATION, true);
+        try {
+            assertTrue(roleManagementEventHookHandler.canHandle(messageContext),
+                    "Only role creation should be skipped while a shared role is created.");
+        } finally {
+            IdentityUtil.threadLocalProperties.get().remove(IS_SHARED_ROLE_CREATION);
+        }
+    }
+
+    @Test
+    public void testCannotHandleRoleDeletedEventForSharedRole() {
+
+        Event sharedRoleEvent = new Event(IdentityEventConstants.Event.POST_DELETE_ROLE_V2_EVENT,
+                new HashMap<>(Collections.singletonMap(IdentityEventConstants.EventProperty.ROLE_ID, "shared-role")));
+        Event ownRoleEvent = new Event(IdentityEventConstants.Event.POST_DELETE_ROLE_V2_EVENT,
+                new HashMap<>(Collections.singletonMap(IdentityEventConstants.EventProperty.ROLE_ID, "own-role")));
+        IdentityUtil.threadLocalProperties.get().put(DELETING_SHARED_ROLE_IDS,
+                new HashSet<>(Collections.singletonList("shared-role")));
+        try {
+            assertFalse(roleManagementEventHookHandler.canHandle(new IdentityEventMessageContext(sharedRoleEvent)),
+                    "Deletion of a shared role should not be handled.");
+            assertTrue(roleManagementEventHookHandler.canHandle(new IdentityEventMessageContext(ownRoleEvent)),
+                    "Deletion of a role that is not a shared role should be handled.");
+        } finally {
+            IdentityUtil.threadLocalProperties.get().remove(DELETING_SHARED_ROLE_IDS);
+        }
+        assertTrue(roleManagementEventHookHandler.canHandle(new IdentityEventMessageContext(sharedRoleEvent)),
+                "Role deletion should be handled once the shared role deletion completes.");
     }
 
     @Test
