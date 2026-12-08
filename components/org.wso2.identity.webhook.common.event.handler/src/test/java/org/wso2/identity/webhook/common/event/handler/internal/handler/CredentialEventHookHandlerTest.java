@@ -144,6 +144,40 @@ public class CredentialEventHookHandlerTest {
         assertTrue(credentialEventHookHandler.canHandle(messageContext));
     }
 
+    @DataProvider(name = "addNewPasswordFlowDataProvider")
+    public Object[][] addNewPasswordFlowDataProvider() {
+
+        return new Object[][] {
+                {new Flow.CredentialFlowBuilder()
+                        .name(Flow.Name.CREDENTIAL_RESET)
+                        .initiatingPersona(Flow.InitiatingPersona.ADMIN)
+                        .credentialType(Flow.CredentialType.PASSWORD)
+                        .build(), true},
+                {new Flow.CredentialFlowBuilder()
+                        .name(Flow.Name.CREDENTIAL_UPDATE)
+                        .initiatingPersona(Flow.InitiatingPersona.USER)
+                        .credentialType(Flow.CredentialType.PASSWORD)
+                        .build(), true},
+                {new Flow.Builder()
+                        .name(Flow.Name.PROFILE_UPDATE)
+                        .initiatingPersona(Flow.InitiatingPersona.USER)
+                        .build(), false}
+        };
+    }
+
+    @Test(dataProvider = "addNewPasswordFlowDataProvider")
+    public void testCanHandleAddNewPasswordEvent(Flow flow, boolean expected) {
+
+        IdentityContext.getThreadLocalIdentityContext().enterFlow(flow);
+        try {
+            Event event = createEvent(IdentityEventConstants.Event.POST_ADD_NEW_PASSWORD);
+            IdentityEventMessageContext messageContext = new IdentityEventMessageContext(event);
+            assertEquals(credentialEventHookHandler.canHandle(messageContext), expected);
+        } finally {
+            IdentityContext.getThreadLocalIdentityContext().exitFlow();
+        }
+    }
+
     @Test
     public void testCannotHandle() {
 

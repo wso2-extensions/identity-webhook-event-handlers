@@ -235,6 +235,9 @@ public class WSO2EventProfileManager implements EventProfileManager {
                 After an admin-enforced password reset, or
                 Through the "Forgot Password" flow.
 
+        Event.POST_ADD_NEW_PASSWORD + Flow.Name.CREDENTIAL_UPDATE:
+            Triggered when a user updates their password through the "Profile Update" flow.
+
         Event.POST_UPDATE_CREDENTIAL_BY_SCIM:
             Triggered when:
                 A user resets their password via the My Account portal, or
@@ -248,7 +251,7 @@ public class WSO2EventProfileManager implements EventProfileManager {
             Flow flow = IdentityContext.getThreadLocalIdentityContext().getCurrentFlow();
             Flow.Name flowName = (flow != null) ? flow.getName() : null;
 
-            return Flow.Name.CREDENTIAL_RESET.equals(flowName);
+            return Flow.Name.CREDENTIAL_RESET.equals(flowName) || Flow.Name.CREDENTIAL_UPDATE.equals(flowName);
         }
 
         return IdentityEventConstants.Event.POST_UPDATE_CREDENTIAL_BY_SCIM.equals(eventName) ||
